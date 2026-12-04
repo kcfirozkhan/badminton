@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Badminton Live</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Live badminton scores, tables, history and payments for every group.">
+<meta name="theme-color" content="#1F3A5F">
+<!-- iPhone: open full screen from the home-screen icon -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Badminton">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  :root{--navy:#1F3A5F;--navy2:#14284A;--gold:#C9A227;--ink:#14213D}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--navy);overflow:hidden;font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  #app{position:fixed;top:env(safe-area-inset-top);left:0;right:0;bottom:0;width:100%;height:calc(100% - env(safe-area-inset-top));border:0;background:#EEF1F5}
+  /* splash while the app loads */
+  #splash{position:fixed;inset:0;background:linear-gradient(135deg,#27497A,var(--navy2));display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;z-index:5;transition:opacity .4s}
+  #splash img{width:108px;height:108px;border-radius:24px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+  #splash h1{font-size:22px;margin:18px 0 4px;letter-spacing:.3px}
+  #splash p{margin:0;color:#C7D2E3;font-size:13px}
+  .dots{display:flex;gap:6px;margin-top:22px}
+  .dots i{width:8px;height:8px;border-radius:50%;background:var(--gold);animation:b 1s infinite ease-in-out}
+  .dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+  @keyframes b{0%,80%,100%{transform:scale(.5);opacity:.4}40%{transform:scale(1);opacity:1}}
+  #splash .slow{display:none;margin-top:18px;font-size:12.5px;color:#C7D2E3;text-align:center;padding:0 30px}
+  #splash .slow a{color:#F5D978}
+  /* install button + help sheet */
+  #inst{position:fixed;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:6;display:none;align-items:center;gap:6px;
+    background:var(--gold);color:var(--ink);border:0;border-radius:999px;padding:10px 14px 10px 12px;font-family:inherit;font-weight:700;font-size:13px;line-height:1;box-shadow:0 6px 18px rgba(0,0,0,.3)}
+  #inst .x{margin-left:4px;opacity:.6;font-weight:400;padding:0 2px}
+  #help{position:fixed;inset:0;background:rgba(10,20,35,.6);z-index:7;display:none;align-items:flex-end}
+  #help .sh{background:#fff;width:100%;border-radius:18px 18px 0 0;padding:20px 20px calc(24px + env(safe-area-inset-bottom));color:var(--ink)}
+  #help h2{margin:0 0 6px;font-size:18px}
+  #help ol{margin:10px 0 16px;padding-left:22px;line-height:1.9;font-size:15px}
+  #help .btn{width:100%;height:46px;border:0;border-radius:12px;background:var(--navy);color:#fff;font-family:inherit;font-weight:700;font-size:15px}
+  #off{position:fixed;top:0;left:0;right:0;z-index:8;background:#B42318;color:#fff;text-align:center;font-size:13px;padding:calc(6px + env(safe-area-inset-top)) 10px 6px;display:none}
+</style>
+</head>
+<body>
+<!-- ⬇⬇⬇  THE ONLY LINE TO CHANGE: your Google Apps Script web-app link  ⬇⬇⬇ -->
+<script>var APP_URL = 'https://script.google.com/macros/s/AKfycbzpw3C7DOecKUIfnSgQ-DqDEsJarGBMyrgYFb9WADVFnuctKthbMlFGlBqQPjC5fz0bPw/exec';</script>
+<!-- ⬆⬆⬆  (keep the quotes)  ⬆⬆⬆ -->
+
+<div id="off">You're offline – scores will load when you're back online.</div>
+<div id="splash">
+  <img src="icon-192.png" alt="">
+  <h1>Badminton Live</h1>
+  <p>Scores · Tables · History · Payments</p>
+  <div class="dots"><i></i><i></i><i></i></div>
+  <div class="slow" id="slow">Taking longer than usual…<br><a href="#" id="retry">Tap to try again</a></div>
+</div>
+<iframe id="app" title="Badminton Live" allow="web-share; clipboard-write; fullscreen" referrerpolicy="no-referrer-when-downgrade"></iframe>
+
+<button id="inst" type="button"><span>📲 Install app</span><span class="x" id="instx" aria-label="Hide">✕</span></button>
+<div id="help"><div class="sh">
+  <h2>📲 Add Badminton Live to your Home Screen</h2>
+  <div id="helpTxt"></div>
+  <button class="btn" id="helpOk" type="button">Got it</button>
+</div></div>
+
+<script>
+(function () {
+  var frame = document.getElementById('app'), splash = document.getElementById('splash');
+  var standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  var store = { get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+                set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+
+  // load the app
+  function start() {
+    splash.style.opacity = '1'; splash.style.display = 'flex'; document.getElementById('slow').style.display = 'none';
+    frame.src = APP_URL;
+    clearTimeout(start.t); start.t = setTimeout(function () { document.getElementById('slow').style.display = 'block'; }, 15000);
+  }
+  frame.addEventListener('load', function () {
+    if (!frame.src) return;
+    clearTimeout(start.t);
+    splash.style.opacity = '0'; setTimeout(function () { splash.style.display = 'none'; }, 400);
+  });
+  document.getElementById('retry').onclick = function (e) { e.preventDefault(); start(); };
+  start();
+
+  // offline banner
+  function net() { document.getElementById('off').style.display = navigator.onLine ? 'none' : 'block'; }
+  window.addEventListener('online', function () { net(); start(); }); window.addEventListener('offline', net); net();
+
+  // offline shell + makes the app installable
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+
+  // "Install app" button – hidden once installed or dismissed
+  var btn = document.getElementById('inst'), help = document.getElementById('help'), deferred = null;
+  var ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && 'ontouchend' in document);
+  function showBtn() { if (!standalone && store.get('instHidden') !== '1') btn.style.display = 'flex'; }
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; showBtn(); });   // Android / Chrome
+  if (ios) setTimeout(showBtn, 2500);                                                                             // iPhone / iPad
+  window.addEventListener('appinstalled', function () { btn.style.display = 'none'; });
+  document.getElementById('instx').onclick = function (e) { e.stopPropagation(); btn.style.display = 'none'; store.set('instHidden', '1'); };
+  btn.onclick = function () {
+    if (deferred) { deferred.prompt(); deferred.userChoice.then(function () { deferred = null; btn.style.display = 'none'; }); return; }
+    var inSafari = /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|GSA/.test(ua);
+    document.getElementById('helpTxt').innerHTML = ios
+      ? (inSafari ? '' : '<p><b>First open this page in Safari</b> (copy the link and paste it in Safari).</p>') +
+        '<ol><li>Tap the <b>Share</b> button <b>□↑</b> at the bottom of Safari</li><li>Scroll down and tap <b>Add to Home Screen</b></li><li>Tap <b>Add</b> – the 🏸 icon appears on your Home Screen</li></ol>'
+      : '<ol><li>Tap the browser menu <b>⋮</b> (top right)</li><li>Tap <b>Install app</b> or <b>Add to Home screen</b></li><li>Tap <b>Install</b></li></ol>';
+    help.style.display = 'flex';
+  };
+  document.getElementById('helpOk').onclick = function () { help.style.display = 'none'; };
+  help.onclick = function (e) { if (e.target === help) help.style.display = 'none'; };
+})();
+</script>
+</body>
+</html>
